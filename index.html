@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Promedio de Notas | IE Ciudad Itagüí</title>
+
+<!-- Librería para exportar PDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+:root{
+  --azul:#0057A8;
+  --verde:#009F47;
+  --rojo:#D62828;
+  --gris:#f4f4f4;
+}
+
+body{
+  font-family:'Segoe UI',sans-serif;
+  margin:0;
+  background:var(--azul);
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  min-height:100vh;
+  transition:0.3s;
+}
+
+.dark{
+  background:#121212;
+}
+
+.container{
+  background:white;
+  width:95%;
+  max-width:950px;
+  padding:2rem;
+  border-radius:15px;
+  box-shadow:0 10px 25px rgba(0,0,0,0.25);
+  animation:fadeIn 0.6s ease-out;
+  transition:0.3s;
+}
+
+.dark .container{
+  background:#1E1E1E;
+  color:white;
+}
+
+@keyframes fadeIn{
+  from{opacity:0;transform:translateY(15px);}
+  to{opacity:1;transform:translateY(0);}
+}
+
+h1,h2,h3{text-align:center;margin:.5rem 0;}
+
+.logo{
+  text-align:center;
+  font-size:2rem;
+  font-weight:bold;
+  color:var(--azul);
+}
+
+.dark .logo{color:#4da3ff;}
+
+.row{display:flex;flex-wrap:wrap;gap:1rem;}
+.col{flex:1 1 30%;display:flex;flex-direction:column;}
+
+input{
+  padding:.5rem;
+  border-radius:8px;
+  border:1px solid #ccc;
+}
+
+button{
+  padding:.7rem;
+  margin-top:.7rem;
+  border:none;
+  border-radius:8px;
+  background:var(--verde);
+  color:white;
+  cursor:pointer;
+  transition:.2s;
+}
+
+button:hover{opacity:0.85;}
+
+.btn-danger{background:var(--rojo);}
+.btn-dark{background:#333;}
+.btn-blue{background:var(--azul);}
+
+#resultado{
+  text-align:center;
+  font-size:1.3rem;
+  margin-top:1rem;
+}
+
+.historial{
+  background:var(--gris);
+  padding:1rem;
+  border-radius:10px;
+  margin-top:1.5rem;
+}
+
+.dark .historial{
+  background:#2b2b2b;
+}
+
+.historial-item{
+  display:flex;
+  justify-content:space-between;
+  padding:.5rem;
+  border-bottom:1px solid #ccc;
+  animation:slide 0.4s ease;
+}
+
+@keyframes slide{
+  from{opacity:0;transform:translateX(-20px);}
+  to{opacity:1;transform:translateX(0);}
+}
+
+.estado-ganada{color:green;font-weight:bold;}
+.estado-perdida{color:red;font-weight:bold;}
+
+.toggle{
+  position:absolute;
+  top:15px;
+  right:20px;
+}
+</style>
+</head>
+<body>
+
+<button class="toggle btn-dark" onclick="toggleDark()">Modo Oscuro</button>
+
+<div class="container">
+
+<div class="logo">IE Ciudad Itagüí</div>
+<h1>Promedio de Notas</h1>
+
+<label>Asignatura:</label>
+<input type="text" id="asignatura">
+
+<h3>Seguimiento (70%)</h3>
+<div class="row" id="seguimientoInputs"></div>
+
+<div class="row">
+<div class="col">
+<label>Evaluación (20%)</label>
+<input type="number" id="evaluacion" step="0.01">
+</div>
+<div class="col">
+<label>Coevaluación (10%)</label>
+<input type="number" id="coevaluacion" step="0.01">
+</div>
+</div>
+
+<button onclick="calcularPromedio()">Calcular</button>
+<button onclick="vaciarTodo()">Vaciar Todo</button>
+
+<div id="resultado"></div>
+
+<div class="historial">
+<h3>Historial</h3>
+<div id="listaHistorial"></div>
+<button class="btn-danger" onclick="borrarHistorial()">Borrar Historial</button>
+<button class="btn-blue" onclick="exportarPDF()">Exportar Historial en PDF</button>
+</div>
+
+</div>
+
+<script>
+const seguimientoContainer=document.getElementById("seguimientoInputs");
+for(let i=1;i<=12;i++){
+let div=document.createElement("div");
+div.className="col";
+div.innerHTML=`<label>Seguimiento ${i}</label>
+<input type="number" id="seguimiento${i}" step="0.01">`;
+seguimientoContainer.appendChild(div);
+}
+
+let promedioFinal=0;
+
+function calcularPromedio(){
+let suma=0,count=0;
+for(let i=1;i<=12;i++){
+let val=parseFloat(document.getElementById(`seguimiento${i}`).value);
+if(!isNaN(val)){suma+=val;count++;}
+}
+if(count===0)return alert("Ingresa al menos una nota.");
+
+let promSeg=suma/count;
+let evalNota=parseFloat(document.getElementById("evaluacion").value);
+let coeNota=parseFloat(document.getElementById("coevaluacion").value);
+if(isNaN(evalNota)||isNaN(coeNota))
+return alert("Completa evaluación y coevaluación.");
+
+promedioFinal=(promSeg*0.7)+(evalNota*0.2)+(coeNota*0.1);
+let estado=promedioFinal>=3?"GANADA":"PERDIDA";
+
+document.getElementById("resultado").innerHTML=
+`Promedio: ${promedioFinal.toFixed(2)} 
+<span class="${estado==='GANADA'?'estado-ganada':'estado-perdida'}">${estado}</span>`;
+
+let asig=document.getElementById("asignatura").value.trim();
+if(asig)guardarHistorial(asig,promedioFinal.toFixed(2),estado);
+}
+
+function guardarHistorial(asig,prom,estado){
+let hist=JSON.parse(localStorage.getItem("historialNotas"))||[];
+hist.push({asignatura:asig,promedio:prom,estado});
+hist.sort((a,b)=>b.promedio-a.promedio);
+localStorage.setItem("historialNotas",JSON.stringify(hist));
+mostrarHistorial();
+}
+
+function mostrarHistorial(){
+let lista=document.getElementById("listaHistorial");
+lista.innerHTML="";
+let hist=JSON.parse(localStorage.getItem("historialNotas"))||[];
+hist.forEach((item,i)=>{
+let div=document.createElement("div");
+div.className="historial-item";
+div.innerHTML=`
+<span>${item.asignatura} - ${item.promedio} 
+<span class="${item.estado==='GANADA'?'estado-ganada':'estado-perdida'}">
+${item.estado}
+</span></span>
+<button class="btn-danger" onclick="eliminarMateria(${i})">Eliminar</button>`;
+lista.appendChild(div);
+});
+}
+
+function eliminarMateria(index){
+let hist=JSON.parse(localStorage.getItem("historialNotas"))||[];
+hist.splice(index,1);
+localStorage.setItem("historialNotas",JSON.stringify(hist));
+mostrarHistorial();
+}
+
+function borrarHistorial(){
+localStorage.removeItem("historialNotas");
+mostrarHistorial();
+}
+
+function vaciarTodo(){
+document.querySelectorAll("input").forEach(i=>i.value="");
+document.getElementById("resultado").innerHTML="";
+}
+
+function toggleDark(){
+document.body.classList.toggle("dark");
+}
+
+function exportarPDF(){
+const { jsPDF } = window.jspdf;
+let doc=new jsPDF();
+let hist=JSON.parse(localStorage.getItem("historialNotas"))||[];
+doc.text("Historial de Notas - IE Ciudad Itagüí",10,10);
+let y=20;
+hist.forEach(item=>{
+doc.text(`${item.asignatura} - ${item.promedio} ${item.estado}`,10,y);
+y+=10;
+});
+doc.save("Historial_Notas.pdf");
+}
+
+window.onload=mostrarHistorial;
+</script>
+
+</body>
+</html>
